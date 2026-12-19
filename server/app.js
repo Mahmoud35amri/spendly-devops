@@ -51,6 +51,8 @@ async function importLegacy(vault, auth) {
       sync(vault, changes, 0);
     }
     syncRecords.inc({ direction: 'import' }, page.records.length);
+    // The cursor is a revision number, so each page must move it forward; otherwise this loop would never end.
+    if (page.more && !(page.cursor > since)) throw new Error('legacy sync API cursor did not advance');
     ({ cursor: since, more } = page);
   }
   sync(vault, [], 0); // records the vault even when the old server had nothing, so the import runs once
@@ -82,8 +84,9 @@ api.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') res.status(204).end(); else next();
 });
+// Readiness check: 503 when SQLite fails, so Kubernetes stops sending traffic to the pod (liveness only checks the port).
 // version = the image tag (set at build time), so a deploy can check that the new release is the one answering.
-api.get('/health', (_req, res) => res.json({ ok: true, db: healthy(), version: process.env.APP_VERSION ?? 'dev' }));
+api.get('/health', (_req, res) => { const db = healthy(); res.status(db ? 200 : 503).json({ ok: db, db, version: process.env.APP_VERSION ?? 'dev' }); });
 // The key is checked before the body is parsed, so anonymous clients cannot make the server read 3 MB.
 api.post('/sync', (req, res, next) => {
   const auth = req.get('Authorization') ?? '';
