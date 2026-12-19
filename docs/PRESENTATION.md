@@ -23,14 +23,14 @@ Open these tabs: **https://spendly.mahmoudamri.me** (production), the GitHub rep
 | 0:00 | **Title**: Spendly, DevOps end to end | One sentence: an offline-first expense tracker whose sync API I ported to Node, then built, tested, scanned, containerized, deployed and observed automatically. |
 | 0:45 | **The app and the API** | PWA on the phone, changes queue offline, `POST /api/sync` pushes and pulls with a cursor, newest edit wins. 149 lines of API code (CI enforces < 150). Ported from Cloudflare Pages Functions because that runtime cannot run in Docker/K8s or expose metrics. |
 | 1:45 | **Architecture diagram** (from the README) | Device → Service (NodePort) → pod (Express + SQLite on a PVC) → Jaeger; Prometheus scrapes `/metrics`; Grafana reads Prometheus. |
-| 2:30 | **GitHub workflow**: Issues tab, then a PR | One issue per task (#8–#14), one PR per issue with *Closes #n*, CI must be green before merge. Peer review exchange: show the classmate's comments on #26 (health always 200, unbounded import loop, digest and SHA pins), the replies and the fix in #31, then my review of their *taskflow-api* PRs (#13, #17, #18, #21) |
+| 2:30 | **GitHub workflow**: Issues tab, then a PR | One issue per task (#8–#14, #25, #27, #30), one PR per issue with *Closes #n*, CI must be green before merge. Peer review exchange: show the classmate's comments on #26 (health always 200, unbounded import loop, digest and SHA pins), the replies and the fix in #31, then my review of their *taskflow-api* PRs (#13, #17, #18, #21) |
 | 3:30 | **Pipeline**: Actions run graph | `Build & test` ∥ `SAST` → `Docker image` → `Deploy to kind` + `DAST` → `Release` (main). Show the job summary: size guard, CodeQL count, ZAP alert list, published image tag, released version. |
 | 4:30 | **Demo: Kubernetes** | `kubectl --context kind-spendly -n spendly get pods,svc,pvc`; open the app on `:30080`, add an expense; `kubectl delete pod -l app=spendly` and show the data survives (PVC). |
 | 5:30 | **Demo: production** | Open https://spendly.mahmoudamri.me (valid certificate). `curl https://spendly.mahmoudamri.me/api/health`: `version` is the last commit of `main`, released by CI after every check passed. Explain the deploy key's forced command and the namespace-only account. |
 | 6:15 | **Demo: observability** | Grafana dashboard (rate, p95, errors, records synced). `docker compose logs app \| tail -3`: copy a `trace_id`, paste it in Jaeger, show the span tree down to `sync.transaction`. |
 | 7:30 | **Security** | CodeQL (Security tab, any finding fails the build). ZAP API scan of the deployed service (gate on High). App controls: key checked before parsing, validation, helmet/CSP, rate limit, log allowlist. Pod: restricted, non-root, read-only FS. |
-| 8:45 | **Lessons learned** | 3 points from the report (rate limit vs. probes, Jaeger v2 API change, SQLite = 1 replica). |
-| 9:30 | **What I would do next** | Postgres to scale out, Argo CD (pull-based GitOps) instead of the SSH push, Prometheus Operator + alerts in the cloud cluster, image signing (cosign) and digest pinning. |
+| 8:45 | **Lessons learned** | 3 points from the report: rate limiting vs. probes, a security gate that could not fail, a health check that could not fail (found by the peer review). |
+| 9:30 | **What I would do next** | Postgres to scale out, Argo CD (pull-based GitOps) instead of the SSH push, Prometheus Operator + alerts in the cloud cluster, image signing (cosign) and deploying by image digest. |
 
 ## Q&A preparation
 
@@ -48,6 +48,9 @@ Only its SHA-256 hash is stored (the vault id). It is checked before the body is
 
 **Difference between liveness and readiness probes? Why different checks?**
 Readiness removes the pod from the Service; liveness restarts it. Readiness calls `/api/health`, which queries SQLite and answers 503 when it fails, so a broken database stops traffic. Liveness only checks that the port accepts connections: restarting would not fix a full or corrupted volume, it would just loop. Both used `/api/health` until the peer review pointed out that it answered 200 even when the database check failed (fixed in #31).
+
+**Why pin actions to commit SHAs?**
+A tag like `@v5` can be moved to different code by whoever controls the action's repo; that is how the `tj-actions/changed-files` compromise reached thousands of pipelines in 2025. A SHA cannot change. The same goes for the base image (`node:24-alpine@sha256:…`) and the ZAP image. Dependabot opens a weekly PR to move the pins, and that PR runs the whole pipeline. (Raised in the peer review, fixed in #31.)
 
 **Why did you move the rate limit?**
 With a NodePort, kube-proxy rewrites the source IP to the node's address, the same address the kubelet probes from. A busy client (or the DAST scan) would push the probes into 429s and the pod would leave the Service. The limiter covers every route but skips `/api/health` and `/metrics`, and a test checks both sides. (CodeQL also flagged the first version, where the PWA file routes had no limit at all.)

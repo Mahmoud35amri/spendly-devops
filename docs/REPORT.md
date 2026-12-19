@@ -14,10 +14,10 @@ The API is **149 lines of code** (`server/app.js` + `server/db.js`, enforced < 1
 
 | Area | Tools |
 |---|---|
-| Code, tests | Node.js 24, Express 5, `node:sqlite`, `node:test` (13 integration tests on in-memory SQLite) |
-| Workflow | GitHub Issues (#8–#14, #25), one branch + PR per task (#15–#26), PR template, squash merges, branch protection |
+| Code, tests | Node.js 24, Express 5, `node:sqlite`, `node:test` (14 integration tests on in-memory SQLite) |
+| Workflow | GitHub Issues (#8–#14, #25, #27, #30), one branch + PR per task (#15–#31), PR template, squash merges, branch protection, peer review |
 | CI/CD, cloud | GitHub Actions, GHCR (amd64 + arm64), kind, kustomize; k3s on Oracle Cloud, Traefik, cert-manager + Let's Encrypt |
-| Containers | Docker (single-stage `node:24-alpine`), docker compose |
+| Containers | Docker (single-stage `node:24-alpine` pinned by digest), docker compose |
 | Observability | prom-client, Prometheus 3, Grafana 13, pino, OpenTelemetry SDK, Jaeger 2 |
 | Security | CodeQL (SAST), OWASP ZAP (DAST), `npm audit`, helmet, express-rate-limit, Pod Security Standards |
 
@@ -38,7 +38,7 @@ One workflow runs on every PR and every push to `main`: **Build & test** (instal
 
 ## 5. Security
 
-**SAST:** CodeQL `security-extended`. The first run found 3 issues: two routes serving files without a rate limit, and a hostname check in the PWA (`endsWith('github.io')`, which `evilgithub.io` would pass). All three were fixed. The gate initially missed them because it filtered on `level: error`, which CodeQL leaves unset; it now fails on any finding. The first full scan of `main` then found a **stored XSS in the PWA**: the currency setting syncs between devices and was inserted into `innerHTML` (plus a synced tier budget written into an attribute unescaped). Both were fixed; PR runs had missed it because CodeQL only reports changed lines on pull requests, so PRs now get the full analysis too. **DAST:** ZAP API scan, driven by `openapi.yaml` and authenticated, against the live Kubernetes deployment: 119 rules passed, **0 High, 0 Medium**, 1 Low (HTML at `/`, expected) and 2 informational alerts; no payload produced a 5xx. **Built in:** the key is checked before the body is parsed; strict validation and size limits; parameterized SQL; CSP and security headers; CORS allowlist; a static-file allowlist (tests prove `server/`, `data/` and `.git` are never served); non-root image; Pod Security `restricted` with a read-only root filesystem and no capabilities.
+**SAST:** CodeQL `security-extended`. The first run found 3 issues: two routes serving files without a rate limit, and a hostname check in the PWA (`endsWith('github.io')`, which `evilgithub.io` would pass). All three were fixed. The gate initially missed them because it filtered on `level: error`, which CodeQL leaves unset; it now fails on any finding. The first full scan of `main` then found a **stored XSS in the PWA**: the currency setting syncs between devices and was inserted into `innerHTML` (plus a synced tier budget written into an attribute unescaped). Both were fixed; PR runs had missed it because CodeQL only reports changed lines on pull requests, so PRs now get the full analysis too. **DAST:** ZAP API scan, driven by `openapi.yaml` and authenticated, against the live Kubernetes deployment: 119 rules passed, **0 High, 0 Medium**, 1 Low (HTML at `/`, expected) and 2 informational alerts; no payload produced a 5xx. **Built in:** the key is checked before the body is parsed; strict validation and size limits; parameterized SQL; CSP and security headers; CORS allowlist; a static-file allowlist (tests prove `server/`, `data/` and `.git` are never served); non-root image; Pod Security `restricted` with a read-only root filesystem and no capabilities; actions pinned to commit SHAs and images to digests, updated by Dependabot.
 
 ## 6. Kubernetes
 
@@ -54,5 +54,6 @@ The manifests in `k8s/` are applied with `kubectl apply -k k8s`: a namespace wit
 4. **Observability needs restraint.** The default logger wrote every header (sync key included), 1.5 KB per line; an allowlist fixed both. Route-template labels keep metric series bounded.
 5. **Portability is a design choice.** Cloudflare was easy to deploy but impossible to containerize or observe.
 6. **Behind a proxy, the socket address is the proxy.** Production logs first showed Traefik's IP for every request. The fix needs `externalTrafficPolicy: Local`, one trusted hop (`TRUST_PROXY`) and logging `req.ip`.
+7. **A health check must be able to fail.** The peer review found that `/api/health` answered 200 even when SQLite failed, so neither probe could act. Readiness now gets a 503; liveness only checks the port, so a bad volume does not cause a restart loop.
 
 **Next steps:** Postgres for several replicas, Argo CD instead of the SSH push, alerting, signed images (cosign).

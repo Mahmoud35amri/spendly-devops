@@ -29,10 +29,10 @@
 
 | Requirement | Implementation | Evidence |
 |---|---|---|
-| Tasks in GitHub Issues | One issue per task, labels + milestone *DevOps project delivery* | [Issues #8–#14](https://github.com/Mahmoud35amri/spendly-devops/issues?q=is%3Aissue+milestone%3A%22DevOps+project+delivery%22) |
+| Tasks in GitHub Issues | One issue per task, labels + milestone *DevOps project delivery* | [Issues #8–#14, #25, #27, #30](https://github.com/Mahmoud35amri/spendly-devops/issues?q=is%3Aissue+milestone%3A%22DevOps+project+delivery%22) |
 | Small backend / REST API (< 150 lines) | `server/app.js` + `server/db.js`: **149 lines of code**, checked by CI | CI job summary *Backend size* |
 | Git / GitHub | Feature branches, conventional commits, squash merges | [Commit history](https://github.com/Mahmoud35amri/spendly-devops/commits/main) |
-| One PR per task + peer review | PRs #15–#24, each linked to its issue, merged only when CI is green; [peer review guide](docs/PEER_REVIEW.md) | [Pull requests](https://github.com/Mahmoud35amri/spendly-devops/pulls?q=is%3Apr) |
+| One PR per task + peer review | PRs #15–#31, each linked to its issue, merged only when CI is green; [peer review guide](docs/PEER_REVIEW.md). Exchange with a classmate: their review of [#26](https://github.com/Mahmoud35amri/spendly-devops/pull/26) (and #17, #21, #28) was answered and fixed in [#31](https://github.com/Mahmoud35amri/spendly-devops/pull/31); my review of their [taskflow-api #13](https://github.com/GrissaAbderrahmen/taskflow-api/pull/13) (and #17, #18, #21) | [Pull requests](https://github.com/Mahmoud35amri/spendly-devops/pulls?q=is%3Apr) |
 | CI/CD | GitHub Actions: build, test, scan, image, deploy, DAST | [Actions](https://github.com/Mahmoud35amri/spendly-devops/actions), [ci-pipeline.png](docs/evidence/ci-pipeline.png) |
 | Metrics | `GET /metrics` (Prometheus): request count, duration histogram, records synced, Node.js runtime | [metrics-sample.txt](docs/evidence/metrics-sample.txt), [dashboard](docs/evidence/grafana-dashboard.png) |
 | Structured logs | pino JSON, one line per request and error, with `trace_id` | [logs-sample.jsonl](docs/evidence/logs-sample.jsonl) |

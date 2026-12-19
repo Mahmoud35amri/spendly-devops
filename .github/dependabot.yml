@@ -13,3 +13,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Stay on Node 24 (LTS): odd majors such as 25 are short-lived "Current" releases.
+      # New digests of node:24-alpine (security patches) still come through.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
