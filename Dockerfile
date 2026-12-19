@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Plain JavaScript, no build step, so a single stage is enough.
 # Pinned by digest so every build starts from the same base; Dependabot (.github/dependabot.yml) proposes updates.
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4
 
 LABEL org.opencontainers.image.source="https://github.com/Mahmoud35amri/spendly-devops" \
       org.opencontainers.image.description="Spendly expense tracker PWA + offline-first sync API" \
