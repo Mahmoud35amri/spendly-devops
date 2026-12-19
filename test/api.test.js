@@ -6,6 +6,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { app } = require('../server/app');
+const { db } = require('../server/db');
 
 let server;
 let base;
@@ -101,6 +102,22 @@ test('imports a vault from the previous server the first time its key is seen', 
   }
 });
 
+test('stops a legacy import whose cursor does not advance', async () => {
+  // Fake previous server that always says there is more, without moving the cursor.
+  const legacy = http.createServer((req, res) => {
+    req.resume();
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ cursor: 0, more: true, records: [] }));
+  });
+  await new Promise((resolve) => legacy.listen(0, '127.0.0.1', resolve));
+  process.env.LEGACY_API = `http://127.0.0.1:${legacy.address().port}/api`;
+  try {
+    assert.equal((await post({ since: 0, changes: [] }, keyOf('s'))).status, 500);
+  } finally {
+    delete process.env.LEGACY_API;
+    legacy.close();
+  }
+});
+
 test('validates the payload', async () => {
   const bad = async (body) => { const r = await post(body); return [r.status, (await r.json()).error]; };
   assert.deepEqual(await bad({ changes: [{ kind: 'nope', id: 'x', updatedAt: 1 }] }), [400, 'invalid change']);
@@ -146,7 +163,7 @@ test('sends security headers', async () => {
   assert.equal(res.headers.get('x-powered-by'), null);
 });
 
-// Last on purpose: it uses up this IP's rate limit.
+// After the other API tests on purpose: it uses up this IP's rate limit.
 test('rate limit covers every route except probes and scrapes', async () => {
   for (let i = 0; i < 130; i++) assert.equal((await fetch(`${base}/api/health`)).status, 200);
   const statuses = [];
@@ -156,4 +173,12 @@ test('rate limit covers every route except probes and scrapes', async () => {
   assert.equal((await fetch(`${base}/metrics`)).status, 200);
   // Behind the proxy, each client keeps its own budget: the limit follows the forwarded client IP.
   assert.equal((await fetch(`${base}/index.html`, { headers: { 'X-Forwarded-For': '203.0.113.7' } })).status, 200);
+});
+
+// After every other test on purpose: it closes SQLite.
+test('health answers 503 when the database fails', async () => {
+  db.close();
+  const res = await fetch(`${base}/api/health`);
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), { ok: false, db: false, version: 'dev' });
 });

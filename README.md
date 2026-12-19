@@ -30,7 +30,7 @@
 | Requirement | Implementation | Evidence |
 |---|---|---|
 | Tasks in GitHub Issues | One issue per task, labels + milestone *DevOps project delivery* | [Issues #8–#14](https://github.com/Mahmoud35amri/spendly-devops/issues?q=is%3Aissue+milestone%3A%22DevOps+project+delivery%22) |
-| Small backend / REST API (< 150 lines) | `server/app.js` + `server/db.js`: **148 lines of code**, checked by CI | CI job summary *Backend size* |
+| Small backend / REST API (< 150 lines) | `server/app.js` + `server/db.js`: **149 lines of code**, checked by CI | CI job summary *Backend size* |
 | Git / GitHub | Feature branches, conventional commits, squash merges | [Commit history](https://github.com/Mahmoud35amri/spendly-devops/commits/main) |
 | One PR per task + peer review | PRs #15–#24, each linked to its issue, merged only when CI is green; [peer review guide](docs/PEER_REVIEW.md) | [Pull requests](https://github.com/Mahmoud35amri/spendly-devops/pulls?q=is%3Apr) |
 | CI/CD | GitHub Actions: build, test, scan, image, deploy, DAST | [Actions](https://github.com/Mahmoud35amri/spendly-devops/actions), [ci-pipeline.png](docs/evidence/ci-pipeline.png) |
@@ -185,7 +185,7 @@ Full contract: [openapi.yaml](openapi.yaml) (paste it into [editor.swagger.io](h
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/health` | – | `{"ok":true,"db":true,"version":"sha-…"}` (`version` = image tag); used by probes and by the release check |
+| `GET` | `/api/health` | – | `{"ok":true,"db":true,"version":"sha-…"}` (`version` = image tag), or **503** with `"ok":false` when the database check fails; used by the readiness probe and by the release check |
 | `POST` | `/api/sync` | `Authorization: Bearer <sync key>` | push changes, pull everything after `since` |
 | `GET` | `/metrics` | – | Prometheus metrics |
 | `GET` | `/`, `/app.js`, … | – | the PWA files (allowlist) |
@@ -313,7 +313,7 @@ Every run deploys to a fresh kind cluster in the runner (the brief's local Kuber
 2. One **branch per issue** (`feat/…`, `ci/…`, `docs/…`) and **conventional commits** (`feat:`, `fix:`, `ci:`, `docs:`).
 3. One **pull request per issue**, using the [PR template](.github/pull_request_template.md) (what, why, how tested, review focus) and `Closes #n`.
 4. **Branch protection on `main`**: changes go through a pull request, and the four pipeline checks (*Build & test*, *SAST (CodeQL)*, *Docker image*, *Deploy to Kubernetes (kind)*) must pass on the up-to-date branch before merge. Merges are squashed, so `main` has one commit per task.
-5. **Peer review**: [docs/PEER_REVIEW.md](docs/PEER_REVIEW.md) explains how to request and give a review, with a checklist and examples of constructive comments.
+5. **Peer review**: [docs/PEER_REVIEW.md](docs/PEER_REVIEW.md) explains how to request and give a review, with a checklist and examples of constructive comments. The exchange for this project was with GrissaAbderrahmen: they reviewed #17, #21, #26 and #28 (every point was fixed in #31, with a reply on each thread), and I reviewed their [taskflow-api](https://github.com/GrissaAbderrahmen/taskflow-api) PRs #13, #17, #18 and #21.
 
 | Issue | PR | Topic |
 |---|---|---|
@@ -328,6 +328,9 @@ Every run deploys to a fresh kind cluster in the runner (the brief's local Kuber
 | #13 | #23 | Fix stored XSS found by the full CodeQL scan; full scan on PRs |
 | #9 | #24 | Document branch protection |
 | #25 | #26 | Cloud deployment: k3s on Oracle Cloud, HTTPS, release job |
+| #27 | #28 | Bring existing data over from the previous sync server |
+| #25, #27 | #29 | Production evidence, widget on the new server, report on 2 pages |
+| #30 | #31 | Peer review fixes: health 503 + TCP liveness, import loop guard, digest and SHA pins, Dependabot |
 
 (Issues #1–#7 belonged to a first attempt on another codebase and were closed as *not planned*.)
 
